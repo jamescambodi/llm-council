@@ -8,9 +8,11 @@ from typing import List, Dict, Any
 import uuid
 import json
 import asyncio
+from pathlib import Path
 
 from . import storage
 from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
+from .config import DATA_DIR
 
 app = FastAPI(title="LLM Council API")
 
@@ -77,6 +79,24 @@ async def get_conversation(conversation_id: str):
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return conversation
+
+
+
+
+@app.delete("/api/conversations/{conversation_id}")
+async def delete_conversation(conversation_id: str):
+    """Delete a specific conversation from local storage."""
+    conversations_dir = Path(DATA_DIR).resolve()
+    file_path = (conversations_dir / f"{conversation_id}.json").resolve()
+
+    if conversations_dir not in file_path.parents:
+        raise HTTPException(status_code=400, detail="Invalid conversation id")
+
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    file_path.unlink()
+    return {"status": "deleted", "conversation_id": conversation_id}
 
 
 @app.post("/api/conversations/{conversation_id}/message")

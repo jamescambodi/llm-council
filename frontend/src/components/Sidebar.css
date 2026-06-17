@@ -76,3 +76,39 @@
   color: #999;
   font-size: 12px;
 }
+
+.conversation-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-right: 40px;
+}
+
+.conversation-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.delete-conversation-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #999;
+  font-size: 22px;
+  line-height: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.delete-conversation-btn:hover {
+  background: #ffecec;
+  color: #d33;
+}

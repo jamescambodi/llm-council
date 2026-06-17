@@ -57,6 +57,44 @@ function App() {
     setCurrentConversationId(id);
   };
 
+
+  const handleDeleteConversation = async (id) => {
+    const confirmed = window.confirm('Delete this conversation?');
+    if (!confirmed) return;
+
+    const urls = [
+      `http://localhost:8000/api/conversations/${id}`,
+      `http://localhost:8001/api/conversations/${id}`,
+    ];
+
+    let lastError = null;
+
+    for (const url of urls) {
+      try {
+        const response = await fetch(url, { method: 'DELETE' });
+
+        if (!response.ok) {
+          throw new Error(`Delete failed: ${response.status} ${response.statusText}`);
+        }
+
+        setConversations((prev) =>
+          prev.filter((conversation) => conversation.id !== id)
+        );
+
+        if (currentConversationId === id) {
+          setCurrentConversationId(null);
+          setCurrentConversation(null);
+        }
+
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    console.error('Failed to delete conversation:', lastError);
+    alert('Failed to delete conversation. Check that the backend is running.');
+  };
   const handleSendMessage = async (content) => {
     if (!currentConversationId) return;
 
@@ -188,6 +226,7 @@ function App() {
         currentConversationId={currentConversationId}
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
+        onDeleteConversation={handleDeleteConversation}
       />
       <ChatInterface
         conversation={currentConversation}

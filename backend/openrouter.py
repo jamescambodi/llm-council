@@ -1,4 +1,10 @@
-"""OpenRouter API client for making LLM requests."""
+"""OpenRouter API client for making LLM requests.
+
+Legacy/optional fallback. The default council flow now routes per-model
+through ``providers.py`` (NVIDIA for council members, OpenAI for the
+chairman). This module is kept for users who prefer OpenRouter; point
+``council.py`` back here to re-enable it.
+"""
 
 import httpx
 from typing import List, Dict, Any, Optional

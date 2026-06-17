@@ -63,3 +63,46 @@
   color: #333;
   line-height: 1.6;
 }
+
+/* Failed model tab */
+.tab.error {
+  color: #c0392b;
+  border-color: #e8b4b0;
+  background: #fff8f7;
+}
+
+.tab.error:hover {
+  border-color: #c0392b;
+  background: #fdecea;
+}
+
+.tab.error.active {
+  color: #c0392b;
+  border-color: #c0392b;
+  border-bottom-color: #ffffff;
+  background: #ffffff;
+}
+
+.error-badge {
+  margin-left: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.error-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  background: #fff8f7;
+  border: 1px solid #f5c6c2;
+  border-radius: 6px;
+  color: #c0392b;
+  font-size: 14px;
+}
+
+.error-icon {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
