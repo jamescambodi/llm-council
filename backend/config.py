@@ -31,11 +31,11 @@ OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 # ── Council models (queried in parallel via NVIDIA NIM) ──────────────────────
 COUNCIL_MODELS = [
-    "nvidia/nemotron-3-super-120b-a12b",   # replaces ultra-550b (timed out on free tier)
-    "deepseek-ai/deepseek-v4-pro",
-    "moonshotai/kimi-k2.6",
-    "z-ai/glm-5.1",
-    "mistralai/mistral-medium-3.5-128b",
+    "nvidia/nemotron-3-super-120b-a12b",   # NVIDIA 120B MoE
+    "deepseek-ai/deepseek-v4-pro",         # DeepSeek
+    "moonshotai/kimi-k2.6",               # Moonshot
+    "z-ai/glm-5.1",                        # Zhipu
+    "mistralai/mistral-small-4-119b-2603",  # Mistral 119B MoE — replaces mistral-medium-3.5-128b (too slow)
 ]
 
 # ── Chairman configuration ───────────────────────────────────────────────────
@@ -50,8 +50,8 @@ CHAIRMAN_MODEL_LABEL = os.getenv("CHAIRMAN_MODEL_LABEL", "Claude Opus 4.8 Deskto
 CHAIRMAN_MODEL = os.getenv("CHAIRMAN_MODEL", "")
 
 # ── Title generation (uses a fast NVIDIA council model) ──────────────────────
-# Default: Mistral Medium (small, fast). Must be a NVIDIA-routed model.
-TITLE_MODEL = os.getenv("TITLE_MODEL", "mistralai/mistral-medium-3.5-128b")
+# Fast reliable NVIDIA model for title generation. Must be NVIDIA-routed.
+TITLE_MODEL = os.getenv("TITLE_MODEL", "nvidia/llama-3.3-nemotron-super-49b-v1")
 
 # ── Provider routing ─────────────────────────────────────────────────────────
 # Comma-separated list of model IDs that should route to OpenAI instead of NVIDIA.

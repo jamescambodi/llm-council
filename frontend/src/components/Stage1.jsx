@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import './Stage1.css';
 
 export default function Stage1({ responses }) {
@@ -38,7 +39,7 @@ export default function Stage1({ responses }) {
           </div>
         ) : (
           <div className="response-text markdown-content">
-            <ReactMarkdown>{active.response}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{active.response}</ReactMarkdown>
           </div>
         )}
       </div>
