@@ -164,3 +164,17 @@ Frontend: Display with tabs + validation UI
 ```
 
 The entire flow is async/parallel where possible to minimize latency.
+
+## Chairman packet → repo brief (Headroom note)
+
+When a chairman packet is exported and a Claude Code session is asked to turn it into a
+repo-grounding brief (against the MealLoop repo), Headroom hashes are **ephemeral**
+(proxy TTL ~5 min) and must not be treated as a permanent source of truth.
+
+- Try `headroom_retrieve hash=...` **only if the hash is fresh** (same session). If it
+  fails (expired / proxy content gone), **do not stop**.
+- Fall back to the durable brief `MealLoop/docs/NOMLOOP_CONTEXT_BRIEF.md` plus targeted
+  Graphify / scoped `rg`. Generate a fresh compact brief for the task; do not dump full
+  Graphify or repo output into chat.
+- Generated chairman packets under `data/chairman_packets/` are gitignored — never commit
+  them or paste secrets into durable files.
