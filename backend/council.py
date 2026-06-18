@@ -1,8 +1,14 @@
 """3-stage LLM Council orchestration."""
 
 from typing import List, Dict, Any, Tuple
-from .openrouter import query_models_parallel, query_model
-from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
+from .providers import query_models_parallel, query_model
+from .config import (
+    COUNCIL_MODELS,
+    CHAIRMAN_MODE,
+    CHAIRMAN_MODEL,
+    CHAIRMAN_MODEL_LABEL,
+    TITLE_MODEL,
+)
 
 
 async def stage1_collect_responses(user_query: str) -> List[Dict[str, Any]]:
@@ -20,14 +26,24 @@ async def stage1_collect_responses(user_query: str) -> List[Dict[str, Any]]:
     # Query all models in parallel
     responses = await query_models_parallel(COUNCIL_MODELS, messages)
 
-    # Format results
+    # Include ALL models — failed ones get error=True so they appear in the UI
+    # instead of silently disappearing.
     stage1_results = []
     for model, response in responses.items():
-        if response is not None:  # Only include successful responses
+        if response is not None:
             stage1_results.append({
                 "model": model,
-                "response": response.get('content', '')
+                "response": response.get("content", ""),
+                "error": False,
             })
+        else:
+            stage1_results.append({
+                "model": model,
+                "response": "",
+                "error": True,
+                "error_message": "No response (timeout or API error — check server logs)",
+            })
+            print(f"[council] stage1 FAIL: {model}")
 
     return stage1_results
 
@@ -46,19 +62,22 @@ async def stage2_collect_rankings(
     Returns:
         Tuple of (rankings list, label_to_model mapping)
     """
+    # Only rank models that actually responded — exclude stage1 failures
+    successful = [r for r in stage1_results if not r.get("error")]
+
     # Create anonymized labels for responses (Response A, Response B, etc.)
-    labels = [chr(65 + i) for i in range(len(stage1_results))]  # A, B, C, ...
+    labels = [chr(65 + i) for i in range(len(successful))]  # A, B, C, ...
 
     # Create mapping from label to model name
     label_to_model = {
         f"Response {label}": result['model']
-        for label, result in zip(labels, stage1_results)
+        for label, result in zip(labels, successful)
     }
 
     # Build the ranking prompt
     responses_text = "\n\n".join([
         f"Response {label}:\n{result['response']}"
-        for label, result in zip(labels, stage1_results)
+        for label, result in zip(labels, successful)
     ])
 
     ranking_prompt = f"""You are evaluating different responses to the following question:
@@ -115,25 +134,73 @@ Now provide your evaluation and ranking:"""
 async def stage3_synthesize_final(
     user_query: str,
     stage1_results: List[Dict[str, Any]],
-    stage2_results: List[Dict[str, Any]]
+    stage2_results: List[Dict[str, Any]],
+    label_to_model: Dict[str, str] = None,
+    aggregate_rankings: List[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Stage 3: Chairman synthesizes final response.
+    Stage 3: Chairman synthesizes the final response.
+
+    Behaviour depends on config.CHAIRMAN_MODE:
+      "manual" — exports a Markdown packet and returns instructions for the user.
+      "api"    — calls config.CHAIRMAN_MODEL via providers.py.
 
     Args:
-        user_query: The original user query
-        stage1_results: Individual model responses from Stage 1
-        stage2_results: Rankings from Stage 2
+        user_query: The original user query.
+        stage1_results: Individual model responses from Stage 1.
+        stage2_results: Rankings from Stage 2.
+        label_to_model: Anon label → real model mapping (used for manual packet).
+        aggregate_rankings: Sorted aggregate vote results (used for manual packet).
 
     Returns:
-        Dict with 'model' and 'response' keys
+        Dict with at minimum 'model' and 'response' keys, plus optional
+        'mode' and 'packet_path' when in manual mode.
     """
-    # Build comprehensive context for chairman
+    label_to_model = label_to_model or {}
+    aggregate_rankings = aggregate_rankings or []
+
+    # ── Manual mode: export packet, no API call ───────────────────────────────
+    if CHAIRMAN_MODE == "manual":
+        from .chairman_export import build_and_save_packet
+
+        _content, packet_path = build_and_save_packet(
+            user_query=user_query,
+            stage1_results=stage1_results,
+            stage2_results=stage2_results,
+            label_to_model=label_to_model,
+            aggregate_rankings=aggregate_rankings,
+        )
+
+        packet_path_str = str(packet_path)
+        response_text = (
+            f"**Manual chairman packet exported.**\n\n"
+            f"Open the file below and paste its contents into "
+            f"**{CHAIRMAN_MODEL_LABEL}** (or any other LLM acting as chairman).\n\n"
+            f"```\n{packet_path_str}\n```"
+        )
+
+        return {
+            "model": CHAIRMAN_MODEL_LABEL,
+            "response": response_text,
+            "mode": "manual",
+            "packet_path": packet_path_str,
+        }
+
+    # ── API mode: call the configured chairman model ──────────────────────────
+    if not CHAIRMAN_MODEL:
+        return {
+            "model": "error",
+            "response": (
+                "CHAIRMAN_MODE is 'api' but CHAIRMAN_MODEL is not set. "
+                "Set CHAIRMAN_MODEL in .env or switch to CHAIRMAN_MODE=manual."
+            ),
+            "mode": "api",
+        }
+
     stage1_text = "\n\n".join([
         f"Model: {result['model']}\nResponse: {result['response']}"
         for result in stage1_results
     ])
-
     stage2_text = "\n\n".join([
         f"Model: {result['model']}\nRanking: {result['ranking']}"
         for result in stage2_results
@@ -157,20 +224,19 @@ Your task as Chairman is to synthesize all of this information into a single, co
 Provide a clear, well-reasoned final answer that represents the council's collective wisdom:"""
 
     messages = [{"role": "user", "content": chairman_prompt}]
-
-    # Query the chairman model
     response = await query_model(CHAIRMAN_MODEL, messages)
 
     if response is None:
-        # Fallback if chairman fails
         return {
             "model": CHAIRMAN_MODEL,
-            "response": "Error: Unable to generate final synthesis."
+            "response": "Error: Unable to generate final synthesis.",
+            "mode": "api",
         }
 
     return {
         "model": CHAIRMAN_MODEL,
-        "response": response.get('content', '')
+        "response": response.get("content", ""),
+        "mode": "api",
     }
 
 
@@ -274,8 +340,8 @@ Title:"""
 
     messages = [{"role": "user", "content": title_prompt}]
 
-    # Use gemini-2.5-flash for title generation (fast and cheap)
-    response = await query_model("google/gemini-2.5-flash", messages, timeout=30.0)
+    # Title generation uses TITLE_MODEL (defaults to the chairman / OpenAI)
+    response = await query_model(TITLE_MODEL, messages, timeout=60.0)
 
     if response is None:
         # Fallback to a generic title
@@ -306,11 +372,12 @@ async def run_full_council(user_query: str) -> Tuple[List, List, Dict, Dict]:
     # Stage 1: Collect individual responses
     stage1_results = await stage1_collect_responses(user_query)
 
-    # If no models responded successfully, return error
-    if not stage1_results:
-        return [], [], {
+    # Abort only if every model failed (stage1_results always has all entries now)
+    successful = [r for r in stage1_results if not r.get("error")]
+    if not successful:
+        return stage1_results, [], {
             "model": "error",
-            "response": "All models failed to respond. Please try again."
+            "response": "All council models failed to respond. Check NVIDIA_API_KEY and model slugs.",
         }, {}
 
     # Stage 2: Collect rankings
@@ -319,11 +386,13 @@ async def run_full_council(user_query: str) -> Tuple[List, List, Dict, Dict]:
     # Calculate aggregate rankings
     aggregate_rankings = calculate_aggregate_rankings(stage2_results, label_to_model)
 
-    # Stage 3: Synthesize final answer
+    # Stage 3: Synthesize final answer (or export manual packet)
     stage3_result = await stage3_synthesize_final(
         user_query,
         stage1_results,
-        stage2_results
+        stage2_results,
+        label_to_model=label_to_model,
+        aggregate_rankings=aggregate_rankings,
     )
 
     # Prepare metadata

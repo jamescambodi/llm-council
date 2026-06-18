@@ -13,3 +13,29 @@
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
 }
+
+
+.conversation-item {
+  position: relative;
+  padding-right: 44px;
+}
+
+.delete-conversation {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #999;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.delete-conversation:hover {
+  background: #fee;
+  color: #d33;
+}

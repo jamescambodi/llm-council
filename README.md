@@ -8,7 +8,7 @@ In a bit more detail, here is what happens when you submit a query:
 
 1. **Stage 1: First opinions**. The user query is given to all LLMs individually, and the responses are collected. The individual responses are shown in a "tab view", so that the user can inspect them all one by one.
 2. **Stage 2: Review**. Each individual LLM is given the responses of the other LLMs. Under the hood, the LLM identities are anonymized so that the LLM can't play favorites when judging their outputs. The LLM is asked to rank them in accuracy and insight.
-3. **Stage 3: Final response**. The designated Chairman of the LLM Council takes all of the model's responses and compiles them into a single final answer that is presented to the user.
+3. **Stage 3: Chairman synthesis**. By default this is **manual**: a Markdown packet (`data/chairman_packets/chairman_packet_*.md`) is exported and you paste it into Claude Desktop (or any other LLM) to act as chairman. Alternatively, set `CHAIRMAN_MODE=api` in `.env` to have a model called automatically.
 
 ## Vibe Code Alert
 
@@ -32,29 +32,63 @@ npm install
 cd ..
 ```
 
-### 2. Configure API Key
+### 2. Configure API Keys
 
-Create a `.env` file in the project root:
+Only one key is required by default:
 
 ```bash
-OPENROUTER_API_KEY=sk-or-v1-...
+cp .env.example .env
 ```
 
-Get your API key at [openrouter.ai](https://openrouter.ai/). Make sure to purchase the credits you need, or sign up for automatic top up.
+```bash
+# Required: NVIDIA Build / NIM — all council models
+NVIDIA_API_KEY=nvapi-...
+```
 
-### 3. Configure Models (Optional)
+Get a key at [build.nvidia.com](https://build.nvidia.com/). `.env` is gitignored — never commit keys.
 
-Edit `backend/config.py` to customize the council:
+**Optional — API chairman** (only if you set `CHAIRMAN_MODE=api`):
+
+```bash
+CHAIRMAN_MODE=api
+CHAIRMAN_MODEL=gpt-5.5          # or any NVIDIA-hosted model
+OPENAI_API_KEY=sk-...           # only if using an OpenAI model as chairman
+OPENAI_MODELS=gpt-5.5           # comma-separated list routed to OpenAI
+```
+
+### 3. Manual Chairman Flow
+
+After Stage 1 and Stage 2 run automatically, the app exports a Markdown file:
+
+```
+data/chairman_packets/chairman_packet_YYYYMMDD_HHMMSS.md
+```
+
+Open the file, copy everything, paste into **Claude Desktop** (or any LLM). The
+packet contains the original question, all council answers, peer reviews with
+de-anonymized model names, aggregate rankings, and a disagreement summary.
+
+To use a different chairman label in the UI:
+
+```bash
+CHAIRMAN_MODEL_LABEL=Claude Opus 4.8 Desktop   # default
+```
+
+### 4. Configure Models (Optional)
+
+Edit `backend/config.py`:
 
 ```python
 COUNCIL_MODELS = [
-    "openai/gpt-5.1",
-    "google/gemini-3-pro-preview",
-    "anthropic/claude-sonnet-4.5",
-    "x-ai/grok-4",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "deepseek-ai/deepseek-v4-pro",
+    "moonshotai/kimi-k2.6",
+    "z-ai/glm-5.1",
+    "mistralai/mistral-medium-3.5-128b",
 ]
 
-CHAIRMAN_MODEL = "google/gemini-3-pro-preview"
+CHAIRMAN_MODE = "manual"                  # or "api"
+CHAIRMAN_MODEL_LABEL = "Claude Opus 4.8 Desktop"
 ```
 
 ## Running the Application
@@ -81,7 +115,7 @@ Then open http://localhost:5173 in your browser.
 
 ## Tech Stack
 
-- **Backend:** FastAPI (Python 3.10+), async httpx, OpenRouter API
+- **Backend:** FastAPI (Python 3.10+), async httpx, NVIDIA NIM (OpenAI-compatible API)
 - **Frontend:** React + Vite, react-markdown for rendering
 - **Storage:** JSON files in `data/conversations/`
 - **Package Management:** uv for Python, npm for JavaScript
